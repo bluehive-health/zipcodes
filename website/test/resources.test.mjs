@@ -12,6 +12,7 @@ test('tool pages hydrate their calculators and static resources work without the
         assert.equal(html.match(/<h1\b/g)?.length, 1, path);
         assert.ok(html.includes(`rel="canonical" href="https://zipcodes.bluehive.com/${path}"`), path);
         assert.equal(html.includes('<script type="module"'), path.startsWith('tools/'), path);
+        if (!path.startsWith('tools/')) assert.ok(!html.includes('rel="modulepreload"'), path);
         assert.equal(html.match(/GTM-TVRXF7L2/g)?.length, 1, path);
         assert.equal(html.match(/zlkldiipr5/g)?.length, 1, path);
         assert.ok(!html.includes('<!--app-html-->'), path);

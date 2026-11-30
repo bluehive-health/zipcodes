@@ -5,9 +5,10 @@ export const escapeHtml = (value) =>
 
 // Reuse the Vite template so secondary pages receive the same theme, fonts and analytics as the homepage.
 export function createPageShell(template, site) {
-    const staticTemplate = template
-        .replace(/<script\b[^>]*\btype="module"[^>]*><\/script>/g, '')
-        .replace(/<link\b[^>]*\brel="modulepreload"[^>]*>/g, '');
+    // Vite emits the application entry and its preloads one per line. Keep
+    // all other template lines, including the stylesheet and analytics.
+    const clientAsset = /^\s*(?:<script type="module" crossorigin src="\/assets\/[^"]+"><\/script>|<link rel="modulepreload" crossorigin href="\/assets\/[^"]+"\s*\/?>)\s*$/;
+    const staticTemplate = template.split('\n').filter((line) => !clientAsset.test(line)).join('\n');
     const header = `<a class="skip-link" href="#main">Skip to content</a>
         <header class="resource-header"><nav aria-label="Main navigation">
             <a class="resource-wordmark" href="/">zipcodes</a>
