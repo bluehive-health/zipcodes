@@ -7,7 +7,7 @@ import { developerContent as copy } from '../developer-content';
 import { site } from '../content';
 import { Section } from './Section';
 
-const link = 'text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-4';
+const link = 'resource-link';
 const number = new Intl.NumberFormat('en-US');
 const repoApi = 'https://api.github.com/repos/bluehive-health/zipcodes';
 const badges = [
@@ -65,14 +65,16 @@ export function DeveloperResources() {
             </p>
             <h3 id="migration" className="mt-10 text-2xl font-bold">{migration.title}</h3>
             <p className="text-muted-foreground my-4 max-w-3xl">{migration.intro}</p>
-            <Table aria-label="ZIP code package comparison">
-                <TableHeader><TableRow><TableHead>Feature</TableHead><TableHead>{migration.original}</TableHead><TableHead>{migration.fork}</TableHead></TableRow></TableHeader>
-                <TableBody>
-                    {migration.rows.map(([feature, original, fork]) => (
-                        <TableRow key={feature}><TableHead scope="row">{feature}</TableHead><TableCell>{original}</TableCell><TableCell>{fork}</TableCell></TableRow>
-                    ))}
-                </TableBody>
-            </Table>
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-labelledby="migration">
+                <Table responsive={false} aria-label="ZIP code package comparison">
+                    <TableHeader><TableRow><TableHead>Feature</TableHead><TableHead>{migration.original}</TableHead><TableHead>{migration.fork}</TableHead></TableRow></TableHeader>
+                    <TableBody>
+                        {migration.rows.map(([feature, original, fork]) => (
+                            <TableRow key={feature}><TableHead scope="row">{feature}</TableHead><TableCell>{original}</TableCell><TableCell>{fork}</TableCell></TableRow>
+                        ))}
+                    </TableBody>
+                </Table>
+            </div>
             <p className="mt-4"><a className={link} href={migration.originalUrl}>Original package source</a></p>
         </Section>
     );

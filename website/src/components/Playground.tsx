@@ -5,39 +5,53 @@ import { Input } from '@mieweb/ui/components/Input';
 import { Skeleton } from '@mieweb/ui/components/Skeleton';
 import { Slider } from '@mieweb/ui/components/Slider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mieweb/ui/components/Tabs';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ZipCode } from '@bluehive/zipcodes';
 import { RadiusMap } from './RadiusMap';
+import { playgroundMessages } from '../content';
 
 type Zipcodes = typeof import('@bluehive/zipcodes');
 
-/** Loads the library (and its dataset) after the page is interactive. */
-function Dataset({ children }: { children: (lib: Zipcodes) => ReactNode }) {
+function Dataset({ children, defer = false }: { children: (lib: Zipcodes) => ReactNode; defer?: boolean }) {
     const [lib, setLib] = useState<Zipcodes | null>(null);
     const [failed, setFailed] = useState(false);
+    const placeholder = useRef<HTMLDivElement>(null);
     useEffect(() => {
         let cancelled = false;
-        void import('@bluehive/zipcodes').then((mod) => {
+        const load = () => import('@bluehive/zipcodes').then((mod) => {
             if (!cancelled) {
                 setLib(mod);
             }
         }).catch(() => {
             if (!cancelled) setFailed(true);
         });
+        let observer: IntersectionObserver | undefined;
+        if (defer && placeholder.current && 'IntersectionObserver' in window) {
+            observer = new IntersectionObserver((entries) => {
+                if (entries.some((entry) => entry.isIntersecting)) {
+                    observer?.disconnect();
+                    void load();
+                }
+            }, { rootMargin: '160px' });
+            observer.observe(placeholder.current);
+        } else {
+            void load();
+        }
         return () => {
             cancelled = true;
+            observer?.disconnect();
         };
-    }, []);
+    }, [defer]);
     if (lib) return children(lib);
     if (failed) return <NotFound>The ZIP dataset could not be loaded. Reload this page to try again.</NotFound>;
-    return <div className="space-y-4" role="status" aria-label="Loading the ZIP code dataset">
+    return <div ref={placeholder} className="min-h-56 space-y-4 [@media(scripting:none)]:hidden" role="status" aria-label="Loading the ZIP code dataset">
         <Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" />
     </div>;
 }
 
 function Call({ children }: { children: string }) {
     return (
-        <pre className="bg-muted text-foreground overflow-x-auto rounded-lg p-3 font-mono text-sm">
+        <pre tabIndex={0} className="bg-muted text-foreground overflow-x-auto rounded-lg p-3 font-mono text-sm">
             <code>{children}</code>
         </pre>
     );
@@ -211,28 +225,33 @@ function SearchDemo({ lib }: { lib: Zipcodes }) {
     );
 }
 
+function parseDegrees(value: string, limit: number): number | undefined {
+    const text = value.trim();
+    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) return undefined;
+    const degrees = Number(text);
+    return Math.abs(degrees) <= limit ? degrees : undefined;
+}
+
 function CoordsDemo({ lib }: { lib: Zipcodes }) {
     const [latitude, setLatitude] = useState('40.7128');
     const [longitude, setLongitude] = useState('-74.0060');
-    const lat = Number(latitude);
-    const lon = Number(longitude);
-    const valid = latitude.trim() !== '' && longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon);
+    const lat = parseDegrees(latitude, 90);
+    const lon = parseDegrees(longitude, 180);
+    const valid = lat !== undefined && lon !== undefined;
     const matches = valid ? lib.nearest(lat, lon, 5) : [];
     return (
         <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
-                <Input label="Latitude" value={latitude} onChange={(event) => setLatitude(event.target.value)} inputMode="decimal" />
-                <Input label="Longitude" value={longitude} onChange={(event) => setLongitude(event.target.value)} inputMode="decimal" />
+                <Input label="Latitude" value={latitude} onChange={(event) => setLatitude(event.target.value)} inputMode="decimal"
+                    error={lat === undefined ? playgroundMessages.latitude : undefined} />
+                <Input label="Longitude" value={longitude} onChange={(event) => setLongitude(event.target.value)} inputMode="decimal"
+                    error={lon === undefined ? playgroundMessages.longitude : undefined} />
             </div>
-            <Call>{`nearest(${valid ? lat : 'NaN'}, ${valid ? lon : 'NaN'}, 5)`}</Call>
+            {valid && <Call>{`nearest(${lat}, ${lon}, 5)`}</Call>}
             <Result>
-                {matches.length > 0 ? (
-                    matches.map((match) => (
-                        <Record key={match.code.zip} record={match.code} extra={`${match.miles.toFixed(2)} mi`} />
-                    ))
-                ) : (
-                    <NotFound>Enter a latitude and a longitude as decimal degrees.</NotFound>
-                )}
+                {matches.map((match) => (
+                    <Record key={match.code.zip} record={match.code} extra={`${match.miles.toFixed(2)} mi`} />
+                ))}
             </Result>
         </div>
     );
@@ -250,8 +269,8 @@ export function Playground() {
     return (
         <Card>
             <CardContent>
-                <Tabs defaultValue="lookup">
-                    <TabsList aria-label="Function to try">
+                <Tabs defaultValue="lookup" className="[@media(scripting:none)]:hidden">
+                    <TabsList aria-label="Function to try" className="flex-wrap">
                         {demos.map((demo) => (
                             <TabsTrigger key={demo.value} value={demo.value}>
                                 {demo.label}
@@ -260,10 +279,11 @@ export function Playground() {
                     </TabsList>
                     {demos.map(({ value, Demo }) => (
                         <TabsContent key={value} value={value} className="pt-6" data-clarity-mask="true">
-                            <Dataset>{(lib) => <Demo lib={lib} />}</Dataset>
+                            <Dataset defer>{(lib) => <Demo lib={lib} />}</Dataset>
                         </TabsContent>
                     ))}
                 </Tabs>
+                <noscript><p><a className="resource-link" href="/directory">{playgroundMessages.directory}</a>. {playgroundMessages.withoutJavaScript}</p></noscript>
             </CardContent>
         </Card>
     );
@@ -282,6 +302,6 @@ export function Calculator({ tool }: { tool: 'distance' | 'radius' }) {
                 ? <DistanceDemo lib={lib} showCall={false} initialFrom={zipParam('from')} initialTo={zipParam('to')} />
                 : <RadiusDemo lib={lib} showCall={false} initialZip={zipParam('zip')} />;
         }}</Dataset>
-        <noscript>Enable JavaScript to calculate with the ZIP code dataset in your browser.</noscript>
+        <noscript><p>Enable JavaScript to use this calculator. <a className="resource-link" href="/directory">{playgroundMessages.directory}</a>.</p></noscript>
     </div>;
 }

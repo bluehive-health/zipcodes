@@ -14,8 +14,8 @@ const app = (
 );
 
 // Production pages are prerendered (see scripts/prerender.mjs), so hydrate them.
-// The dev server serves an empty root.
-if (container.hasChildNodes()) {
+// The development template contains only a prerender marker comment.
+if (container.childElementCount > 0) {
     hydrateRoot(container, app);
 } else {
     createRoot(container).render(app);

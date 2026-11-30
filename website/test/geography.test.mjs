@@ -27,6 +27,10 @@ test('serve prerendered ZIP, state and city pages with working cross-links', asy
     assert.match(html, /href="\/city\/arizona\/phoenix"/);
     assert.match(html, /href="\/tools\/radius\?zip=85001"/);
     assert.match(html, /Nearby ZIP codes/);
+    const trail = html.match(/<nav aria-label="Breadcrumb">([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(trail?.includes('itemtype="https://schema.org/BreadcrumbList"'));
+    assert.deepEqual([...trail.matchAll(/itemprop="name">([^<]+)</g)].map(([, name]) => name), ['ZIP code directory', 'Arizona', 'Phoenix', '85001']);
+    assert.deepEqual([...trail.matchAll(/itemprop="position" content="(\d+)"/g)].map(([, position]) => position), ['1', '2', '3', '4']);
 
     const city = await (await visit('/city/arizona/phoenix')).text();
     assert.match(city, /href="\/zip\/85001"/);

@@ -4,16 +4,19 @@ import refreshHistory from '../../data/refresh-history.json';
 import { benchmarkSummary } from './benchmark';
 
 const latestRefresh = refreshHistory[0]!;
+const formatMonth = (isoDate: string) => new Date(isoDate + 'T00:00:00Z').toLocaleDateString('en-US', {
+    month: 'long', year: 'numeric', timeZone: 'UTC',
+});
 
 export const site = {
     name: '@bluehive/zipcodes',
+    brandName: 'BlueHive ZIP Codes',
     shortName: 'zipcodes',
     url: 'https://zipcodes.bluehive.com',
-    title: 'US ZIP Code Lookup for Node.js & TypeScript | @bluehive/zipcodes',
+    title: 'US ZIP Code Lookup, Directory & Radius Map | BlueHive ZIP Codes',
     description:
-        'Free, offline US ZIP code lookup for Node.js and TypeScript. Get city, state and coordinates for 41,000+ ZIP codes, plus distance, radius search, reverse geocoding and city autocomplete. Zero dependencies, no API key.',
-    tagline: 'US ZIP code lookups that work offline',
-    lede: 'City, state and coordinates for every US ZIP code, plus distance, radius search, reverse geocoding and city autocomplete. One npm install. No API key, no network calls, no dependencies.',
+        'Look up a US ZIP code, browse cities and states, measure distances, or map nearby ZIPs. Use the same open dataset offline in JavaScript and TypeScript.',
+    lede: 'Find the city and coordinates behind a ZIP code, measure the distance between places, or take the data offline with our open-source library.',
     install: 'npm install @bluehive/zipcodes',
     github: 'https://github.com/bluehive-health/zipcodes',
     npm: 'https://www.npmjs.com/package/@bluehive/zipcodes',
@@ -23,15 +26,14 @@ export const site = {
     bluehive: 'https://bluehive.com',
     zipCount: latestRefresh.count,
     regionCount: latestRefresh.regions,
-    dataUpdated: new Date(latestRefresh.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
+    dataUpdated: formatMonth(latestRefresh.date),
 } as const;
 
 export const nav = [
     { href: '/directory', label: 'Directory' },
-    { href: '#playground', label: 'Playground' },
-    { href: '#quick-start', label: 'Quick start' },
-    { href: '#api', label: 'API' },
-    { href: '#faq', label: 'FAQ' },
+    { href: '#tools', label: 'Tools' },
+    { href: '#quick-start', label: 'Developer docs' },
+    { href: '#data', label: 'Data sources' },
 ] as const;
 
 export const tools = {
@@ -48,11 +50,25 @@ export const tools = {
 } as const;
 
 export const highlights = [
-    { value: site.zipCount.toLocaleString('en-US'), label: 'ZIP codes' },
-    { value: '0', label: 'Dependencies' },
-    { value: benchmarkSummary.lookup, label: 'Warm lookup median' },
-    { value: '538 kB', label: 'Install size (packed)' },
+    { value: site.zipCount.toLocaleString('en-US'), label: 'ZIP codes', href: '/directory' },
+    { value: String(site.regionCount), label: 'States & territories', href: '/directory#regions' },
+    { value: benchmarkSummary.lookup, label: 'Median warm lookup', href: '/benchmarks' },
+    { value: '0', label: 'Runtime dependencies', href: '/security' },
 ] as const;
+
+export const explore = [
+    { href: '/directory', title: 'ZIP code directory', description: 'Browse postal cities and ZIP codes by state or territory.' },
+    { href: '/tools/distance', title: 'Distance calculator', description: 'Measure the straight-line distance between two ZIP codes.' },
+    { href: '/tools/radius', title: 'Radius map', description: 'See which ZIP code centers fall within a chosen radius.' },
+] as const;
+
+export const atlasCopy = {
+    title: 'ZIP code atlas',
+    region: 'Contiguous US',
+    description: 'Map of ZIP code centers in the contiguous United States. Brighter areas have more ZIP codes.',
+    selector: 'Choose a featured city',
+    profile: 'View ZIP profile',
+} as const;
 
 export const features = [
     {
@@ -283,7 +299,7 @@ export const faq = [
     },
     {
         q: 'Does it need an API key or an internet connection?',
-        a: 'No. The full dataset of 41,203 ZIP codes is bundled in the npm package. Every function is synchronous and runs locally, so it works offline, in CI and in serverless functions with no rate limits.',
+        a: `No. The full dataset of ${site.zipCount.toLocaleString('en-US')} ZIP codes is bundled in the npm package. Every function is synchronous and runs locally, so it works offline, in CI and in serverless functions with no rate limits.`,
     },
     {
         q: 'Does it work with TypeScript, ES modules and CommonJS?',
@@ -295,7 +311,7 @@ export const faq = [
     },
     {
         q: 'Where does the data come from, and how current is it?',
-        a: 'ZIP codes come from the USPS ZIP Locale Detail file, with coordinates from GeoNames and the US Census Bureau geocoder. The data was last refreshed in November 2026, from the USPS release of October 2026. New releases are published to npm when the data is updated.',
+        a: `The dataset combines USPS ZIP Locale Detail records with GeoNames and US Census Bureau coordinates. The latest refresh was in ${site.dataUpdated} and uses the ${formatMonth(latestRefresh.uspsRelease + '-01')} USPS release. The dataset changelog lists changes between editions.`,
     },
     {
         q: 'Which places are covered?',
@@ -316,3 +332,10 @@ export const dataSources = [
     { name: 'GeoNames postal codes', href: 'https://download.geonames.org/export/zip/', role: 'Coordinates and city names' },
     { name: 'US Census Bureau Geocoder', href: 'https://geocoding.geo.census.gov/', role: 'Coordinates for ZIP codes GeoNames lacks' },
 ] as const;
+
+export const playgroundMessages = {
+    latitude: 'Enter a latitude from −90 to 90 degrees.',
+    longitude: 'Enter a longitude from −180 to 180 degrees.',
+    directory: 'Look up a ZIP code in the directory',
+    withoutJavaScript: 'The directory works without JavaScript.',
+} as const;
