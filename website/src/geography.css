@@ -1,0 +1,37 @@
+.resource-page .geo-list {
+    list-style: none;
+    padding-inline-start: 0;
+    columns: 16rem;
+    column-gap: 2rem;
+}
+
+.resource-page .geo-list li {
+    break-inside: avoid;
+    padding-block: 0.35rem;
+    margin: 0;
+}
+
+.resource-page .geo-list span {
+    color: var(--color-muted-foreground);
+    font-size: 0.9em;
+}
+
+.geo-letters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.65rem;
+    padding-block: 0.6rem;
+    border-block: 1px solid var(--color-border);
+}
+
+.geo-letters a {
+    padding: 0.25rem;
+}
+
+.geo-search {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    margin-block: 1.5rem;
+}

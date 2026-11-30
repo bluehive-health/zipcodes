@@ -1,5 +1,9 @@
 // All copy for the site lives here. The page, the JSON-LD structured data and
 // the prerendered HTML are generated from this one module, so they can't drift apart.
+import refreshHistory from '../../data/refresh-history.json';
+import { benchmarkSummary } from './benchmark';
+
+const latestRefresh = refreshHistory[0]!;
 
 export const site = {
     name: '@bluehive/zipcodes',
@@ -17,22 +21,36 @@ export const site = {
     license: 'BSD-3-Clause',
     careers: 'https://mieweb.org/join-our-team/',
     bluehive: 'https://bluehive.com',
-    zipCount: 41203,
-    regionCount: 59,
-    dataUpdated: 'November 2026',
+    zipCount: latestRefresh.count,
+    regionCount: latestRefresh.regions,
+    dataUpdated: new Date(latestRefresh.date + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }),
 } as const;
 
 export const nav = [
+    { href: '/directory', label: 'Directory' },
     { href: '#playground', label: 'Playground' },
     { href: '#quick-start', label: 'Quick start' },
     { href: '#api', label: 'API' },
     { href: '#faq', label: 'FAQ' },
 ] as const;
 
+export const tools = {
+    distance: {
+        title: 'Distance between two ZIP codes',
+        description: 'Calculate the straight-line distance between two US ZIP code centers in miles and kilometers.',
+        explanation: 'Enter two ZIP codes, including any leading zeros. The calculator uses their approximate center coordinates and rounds the great-circle distance to whole miles. Driving routes and travel times depend on the road network.',
+    },
+    radius: {
+        title: 'ZIP code radius calculator',
+        description: 'Choose a US ZIP code and radius to map nearby ZIP code centers and explore the results.',
+        explanation: 'Choose a center ZIP code and a radius from 1 to 100 miles. Each dot is a ZIP code center. Distances are rounded to the nearest mile before inclusion. Several ZIP codes can share a point, and the search can cross state lines.',
+    },
+} as const;
+
 export const highlights = [
-    { value: '41,203', label: 'ZIP codes' },
+    { value: site.zipCount.toLocaleString('en-US'), label: 'ZIP codes' },
     { value: '0', label: 'Dependencies' },
-    { value: '36 ns', label: 'Per lookup' },
+    { value: benchmarkSummary.lookup, label: 'Warm lookup median' },
     { value: '538 kB', label: 'Install size (packed)' },
 ] as const;
 
@@ -47,7 +65,7 @@ export const features = [
     },
     {
         title: 'Fast',
-        body: 'A single lookup takes about 36 nanoseconds. A 50 mile radius search across all 41,203 ZIP codes takes about 0.2 milliseconds.',
+        body: `In the published benchmark, a lookup took ${benchmarkSummary.lookup} and a 50-mile radius search took ${benchmarkSummary.radius} per call.`,
     },
     {
         title: 'Covers the territories',
@@ -289,7 +307,7 @@ export const faq = [
     },
     {
         q: 'How is this different from the zipcodes package on npm?',
-        a: '@bluehive/zipcodes is a maintained fork of the original zipcodes package by Dav Glass. It keeps the same API, so it is a drop-in replacement, and adds current USPS data, TypeScript types, ES module support, a smaller and faster build, and new functions such as search, nearest and isValid.',
+        a: '@bluehive/zipcodes is a US-focused fork of the original zipcodes package by Dav Glass. It supports the familiar US lookup methods and adds TypeScript declarations, ES modules, and functions such as search, nearest and isValid. Applications that use the original package for Canadian postal codes should check coverage before migrating.',
     },
 ] as const;
 

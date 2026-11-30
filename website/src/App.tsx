@@ -8,6 +8,7 @@ import { ThemeProvider, ThemeToggle } from '@mieweb/ui/components/ThemeProvider'
 import { ArrowRight, BookOpen, Github, MapPin, Package } from 'lucide-react';
 import { Playground } from './components/Playground';
 import { Section } from './components/Section';
+import { DeveloperResources } from './components/DeveloperResources';
 import { api, dataSources, faq, features, highlights, nav, quickStart, site, zipCodeType } from './content';
 
 function Header() {
@@ -86,6 +87,10 @@ function Hero() {
                     <a href="#api" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
                         <BookOpen className="h-4 w-4" aria-hidden="true" />
                         API reference
+                    </a>
+                    <a href="/directory" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+                        <MapPin className="h-4 w-4" aria-hidden="true" />
+                        Browse ZIP codes
                     </a>
                 </div>
                 <dl className="mt-14 grid max-w-3xl grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
@@ -241,6 +246,10 @@ function Data() {
                     </li>
                 ))}
             </ul>
+            <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                <a className="resource-link" href="/data/changelog">Dataset changelog</a>
+                <a className="resource-link" href="/data/zipcodes.json" download>Download the ZIP code database (JSON)</a>
+            </p>
             <p className="text-muted-foreground mt-6 max-w-3xl">
                 Coordinates are the approximate center of each ZIP code, good for distance estimates, store locators and
                 "near me" search. They are not delivery-point or boundary data. Found a wrong or missing ZIP code?{' '}
@@ -332,9 +341,14 @@ export function App() {
                     intro="ZIP code lookups run in your browser."
                 >
                     <Playground />
+                    <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                        <a className="resource-link" href="/tools/distance">Distance between two ZIP codes</a>
+                        <a className="resource-link" href="/tools/radius">ZIP code radius map</a>
+                    </p>
                 </Section>
                 <QuickStart />
                 <Features />
+                <DeveloperResources />
                 <ApiReference />
                 <Data />
                 <Faq />

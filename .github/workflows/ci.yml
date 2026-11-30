@@ -64,3 +64,5 @@ jobs:
         working-directory: website
       - run: npm run build
         working-directory: website
+      - run: node --test test/*.test.mjs
+        working-directory: website

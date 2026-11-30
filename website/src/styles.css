@@ -9,6 +9,7 @@
 /* Syntax highlighting colours for CodeBlock. */
 @import '@mieweb/ui/markdown.css' layer(components);
 @import '@fontsource-variable/nunito';
+@import './geography.css';
 
 /* Tailwind 4 doesn't scan node_modules; without this, library components lose their classes. */
 @source "../node_modules/@mieweb/ui/dist";
@@ -143,4 +144,37 @@
     body {
         @apply bg-background text-foreground font-sans antialiased;
     }
+}
+
+@layer components {
+    .resource-header, .resource-footer {
+        @apply border-border border-b;
+    }
+    .resource-header nav, .resource-footer nav {
+        @apply mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-5 py-5 text-sm font-semibold;
+    }
+    .resource-header .resource-wordmark {
+        @apply text-primary-700 dark:text-primary-300 me-auto text-xl font-extrabold;
+    }
+    .resource-header a:hover, .resource-footer a:hover { @apply underline; }
+    .resource-footer { @apply border-t border-b-0; }
+    .skip-link { @apply bg-background sr-only focus:not-sr-only focus:absolute focus:p-3; }
+    .resource-page {
+        @apply mx-auto min-h-[65vh] max-w-5xl px-5 py-9 sm:py-14;
+        overflow-wrap: anywhere;
+    }
+    .resource-page :where(h1) { @apply mb-5 max-w-4xl text-4xl font-extrabold tracking-tight text-balance sm:text-5xl; }
+    .resource-page :where(h2) { @apply mt-9 mb-3 text-2xl font-extrabold; }
+    .resource-page :where(h3) { @apply mt-5 mb-2 text-lg font-bold; }
+    .resource-page :where(p) { @apply my-3 max-w-prose; }
+    .resource-page :where(a), .resource-link { @apply text-primary-700 dark:text-primary-300 font-semibold underline underline-offset-4; }
+    .resource-page :where(ul, ol) { @apply my-3 space-y-1 ps-5; }
+    .resource-page :where(ul) { @apply list-disc; }
+    .resource-page :where(ol) { @apply list-decimal; }
+    .resource-page :where(dl) { @apply my-4; }
+    .resource-page :where(dt) { @apply text-muted-foreground text-sm; }
+    .resource-page :where(dd) { @apply mb-2 font-semibold; }
+    .resource-page :where(table) { @apply my-4 w-full text-start text-sm; }
+    .resource-page :where(th, td) { @apply border-border border-b p-2 text-start align-top; }
+    .resource-page :where(pre) { @apply bg-muted my-4 overflow-x-auto rounded-lg p-4 text-sm; }
 }
