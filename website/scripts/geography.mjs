@@ -6,6 +6,7 @@ import { Button } from '@mieweb/ui/components/Button';
 import { Input } from '@mieweb/ui/components/Input';
 import { directoryShard } from '../public/_worker.js';
 import { escapeHtml as escape, writePage } from './page-shell.mjs';
+import { latestDatasetRefresh } from './dataset-changelog.mjs';
 
 const number = new Intl.NumberFormat('en-US');
 const byName = new Intl.Collator('en-US');
@@ -17,6 +18,18 @@ const citiesHeading = (count) => count === 1 ? '1 postal city' : number.format(c
 const zipsHeading = (count) => count === 1 ? '1 ZIP code' : number.format(count) + ' ZIP codes';
 // BlueHive's provider directory has location pages for the 50 states and DC.
 const providerStates = new Set('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' '));
+
+// The visible hierarchy is also the structured breadcrumb Google reads.
+function breadcrumbs(parents, current) {
+    const trail = [{ path: '/directory', name: 'ZIP code directory' }, ...parents, { name: current }];
+    const entries = trail.map(({ path, name }, index) => {
+        const nameMarkup = `<span itemprop="name">${escape(name)}</span>`;
+        const item = path ? `<a itemprop="item" href="${escape(path)}">${nameMarkup}</a>` : `<span aria-current="page">${nameMarkup}</span>`;
+        return `<li itemprop="itemListElement" itemscope itemtype="https://schema.org/ListItem">
+            ${index ? '<span aria-hidden="true">/</span>' : ''}${item}<meta itemprop="position" content="${index + 1}" /></li>`;
+    });
+    return `<nav aria-label="Breadcrumb"><ol class="geo-breadcrumbs" itemscope itemtype="https://schema.org/BreadcrumbList">${entries.join('')}</ol></nav>`;
+}
 
 function groupRecords(records, states) {
     const groups = new Map();
@@ -68,7 +81,7 @@ function zipPage(record, state, city, nearest, source) {
     }));
     return {
         path: zipPath(record), title: `ZIP code ${zip} in ${location}`, description,
-        body: `<p>${link('/directory', 'ZIP code directory')} / ${link(state.path, state.name)} / ${link(city.path, city.name)}</p>
+        body: `${breadcrumbs([state, city], zip)}
             <h1>ZIP code ${zip}</h1><p>${link(city.path, city.name)}, ${link(state.path, state.name)} (${escape(record.state)})</p>
             <h2>Coordinates</h2><p>Latitude <strong>${latitude}</strong> · Longitude <strong>${longitude}</strong></p>
             <h2>Nearby ZIP codes</h2><p>Straight-line distances between ZIP centers.</p>${neighborList}
@@ -83,7 +96,7 @@ function cityPage(city, state, source) {
     const description = `Browse ${count} in ${location} and find the approximate coordinates of each ZIP center.`;
     return {
         path: city.path, title: `ZIP codes in ${location}`, description, noindex: city.records.length === 1,
-        body: `<p>${link('/directory', 'ZIP code directory')} / ${link(state.path, state.name)}</p>
+        body: `${breadcrumbs([state], city.name)}
             <h1>ZIP codes in ${escape(location)}</h1><p>The dataset lists ${count} for ${escape(city.name)}.</p>
             <h2>ZIP codes and coordinates</h2>${list(city.records.map((record) =>
                 link(zipPath(record), record.zip) + ' <span>· ' + record.latitude + ', ' + record.longitude + '</span>'))}
@@ -104,23 +117,34 @@ function statePage(state) {
     const jumps = [...initials.keys()].map((key) => link('#group-' + slug(key), key)).join(' ');
     return {
         path: state.path, title: `ZIP codes in ${state.name}`, description,
-        body: `<p>${link('/directory', 'ZIP code directory')}</p><h1>ZIP codes in ${escape(state.name)}</h1><p>${escape(description)}</p>
+        body: `${breadcrumbs([], state.name)}<h1>ZIP codes in ${escape(state.name)}</h1><p>${escape(description)}</p>
             ${initials.size > 1 ? '<nav aria-label="Jump to cities by first letter" class="geo-letters">' + jumps + '</nav>' : ''}
             ${[...initials].map(([key, items]) => '<section><h2 id="group-' + slug(key) + '">' + escape(key) + '</h2>' + list(items) + '</section>').join('')}
             ${providerLink(state.name, state)}`,
     };
 }
 
-function directoryPage(states, count) {
+function directoryPage(states, count, site) {
     const search = renderToStaticMarkup(createElement('form', { action: '/zip', method: 'get', className: 'geo-search' },
         createElement(Input, { label: 'Find a ZIP code', id: 'directory-zip', name: 'code', type: 'text', inputMode: 'numeric', pattern: '[0-9]{5}', maxLength: 5, required: true, placeholder: 'e.g. 00801' }),
         createElement(Button, { type: 'submit' }, 'Look up')));
     const description = `Find a US ZIP code or browse ${zipsHeading(count)} by state and postal city. Download the complete dataset as JSON.`;
+    const datasetDescription = `The dataset contains ${zipsHeading(count)} with postal city, state or territory, latitude and longitude. ZIP codes are five-character strings, including leading zeros.`;
+    const download = '/data/zipcodes.json';
     return {
         path: '/directory', title: 'US ZIP code directory', description,
+        structuredData: {
+            '@context': 'https://schema.org', '@type': 'Dataset', '@id': site.url + '/directory#dataset',
+            name: 'US ZIP code database', description: datasetDescription, url: site.url + '/directory',
+            creator: { '@type': 'Organization', name: 'BlueHive Health', url: site.bluehive },
+            dateModified: latestDatasetRefresh().date, isAccessibleForFree: true,
+            distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: site.url + download },
+        },
         body: `<h1>US ZIP code directory</h1><p>${escape(description)}</p>${search}
-            <h2>States and territories</h2>${list(states.map((state) => link(state.path, state.name) + ' <span>· ' + zipsHeading(state.count) + '</span>'))}
-            <h2>Download the data</h2><p><a href="/data/zipcodes.json" download="zipcodes.json">Download all ZIP codes as JSON</a>. Each record includes a five-character ZIP code, postal city, state abbreviation, latitude, longitude and country.</p>`,
+            <h2 id="regions">States and territories</h2><ul class="region-index">${states.map((state) =>
+                `<li><a href="${escape(state.path)}"><strong>${escape(state.name)}</strong><span>${zipsHeading(state.count)}</span></a></li>`).join('')}</ul>
+            <h2 id="dataset">US ZIP code database</h2><p>${escape(datasetDescription)}</p>
+            <p><a href="${download}" download="zipcodes.json">Download all ZIP codes as JSON</a></p>${sourceNote(site)}`,
     };
 }
 
@@ -146,7 +170,7 @@ export function buildGeography({ dist, site, page, codes, states, nearest }) {
     function writeStatic(definition) {
         writePage(dist, definition.path, page(definition));
     }
-    writeStatic(directoryPage(regions, records.length));
+    writeStatic(directoryPage(regions, records.length, site));
     writeStatic({ path: '/404', title: 'Page not found', description: 'Find a ZIP code or browse the directory by state.', noindex: true,
         body: '<h1>Page not found</h1><p>Check the address or ' + link('/directory', 'search the ZIP code directory') + '.</p>' });
 

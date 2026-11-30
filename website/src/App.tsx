@@ -1,49 +1,56 @@
 import { Badge } from '@mieweb/ui/components/Badge';
-import { buttonVariants } from '@mieweb/ui/components/Button';
+import { Button, buttonVariants } from '@mieweb/ui/components/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@mieweb/ui/components/Card';
+import { Input } from '@mieweb/ui/components/Input';
 import { CopyButton } from '@mieweb/ui/components/CopyButton';
 import { CodeBlock } from '@mieweb/ui/components/Markdown';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mieweb/ui/components/Tabs';
 import { ThemeProvider, ThemeToggle } from '@mieweb/ui/components/ThemeProvider';
-import { ArrowRight, BookOpen, Github, MapPin, Package } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, BookOpen, Compass, Github, Map, Menu, Plus, Radius, Route, Search } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { ZipAtlas } from './components/ZipAtlas';
 import { Playground } from './components/Playground';
 import { Section } from './components/Section';
 import { DeveloperResources } from './components/DeveloperResources';
-import { api, dataSources, faq, features, highlights, nav, quickStart, site, zipCodeType } from './content';
+import { api, dataSources, explore, faq, features, highlights, nav, quickStart, site, zipCodeType } from './content';
 
 function Header() {
+    const menu = useRef<HTMLDetailsElement>(null);
+    useEffect(() => {
+        const closeOutside = (event: PointerEvent) => {
+            if (menu.current?.open && event.target instanceof Node && !menu.current.contains(event.target)) menu.current.open = false;
+        };
+        document.addEventListener('pointerdown', closeOutside);
+        return () => document.removeEventListener('pointerdown', closeOutside);
+    }, []);
     return (
-        <header className="border-border bg-background/90 sticky top-0 z-40 border-b backdrop-blur">
-            <div className="mx-auto flex h-16 max-w-6xl items-center gap-4 px-4 sm:px-6">
-                <a href="#top" className="text-foreground flex items-center gap-2 text-lg font-extrabold">
-                    <MapPin className="text-primary-600 h-5 w-5" aria-hidden="true" />
-                    {site.shortName}
+        <header className="landing-header">
+            <div className="landing-width landing-header-inner">
+                <a href="/" className="site-wordmark" aria-label="zipcodes home by BlueHive">
+                    <img src="/favicon.svg" width="32" height="32" alt="" />zipcodes
                 </a>
-                <nav aria-label="Sections" className="ms-4 hidden items-center gap-1 md:flex">
-                    {nav.map((item) => (
-                        <a key={item.href} href={item.href} className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
-                            {item.label}
-                        </a>
-                    ))}
+                <span className="brand-credit">by <b>BlueHive</b></span>
+                <nav className="desktop-nav" aria-label="Main navigation">
+                    {nav.map(({ href, label }) => <a key={href} href={href}>{label}</a>)}
                 </nav>
-                <div className="ms-auto flex items-center gap-1">
-                    <a
-                        href={site.npm}
-                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                        aria-label="@bluehive/zipcodes on npm"
-                    >
-                        <Package className="h-4 w-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">npm</span>
-                    </a>
-                    <a
-                        href={site.github}
-                        className={buttonVariants({ variant: 'ghost', size: 'sm' })}
-                        aria-label="bluehive-health/zipcodes on GitHub"
-                    >
-                        <Github className="h-4 w-4" aria-hidden="true" />
-                        <span className="hidden sm:inline">GitHub</span>
+                <div className="header-actions">
+                    <a className="github-link" href={site.github} aria-label="BlueHive ZIP Codes on GitHub">
+                        <Github size={17} aria-hidden="true" /><span>GitHub</span>
                     </a>
                     <ThemeToggle variant="ghost" size="sm" />
+                    <details className="mobile-nav" ref={menu} onKeyDown={(event) => {
+                        if (event.key === 'Escape' && menu.current?.open) {
+                            menu.current.open = false;
+                            menu.current.querySelector('summary')?.focus();
+                        }
+                    }}>
+                        <summary aria-label="Site menu"><Menu size={21} aria-hidden="true" /></summary>
+                        <nav aria-label="Main navigation">
+                            {nav.map(({ href, label }) => <a key={href} href={href} onClick={() => {
+                                if (menu.current) menu.current.open = false;
+                            }}>{label}</a>)}
+                        </nav>
+                    </details>
                 </div>
             </div>
         </header>
@@ -64,43 +71,50 @@ function InstallCommand() {
 
 function Hero() {
     return (
-        <section id="top" className="border-border from-primary-50 to-background dark:from-primary-950/40 border-b bg-gradient-to-b">
-            <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-                <div className="flex flex-wrap gap-2">
-                    <Badge variant="secondary">Open source</Badge>
-                    <Badge variant="outline">TypeScript</Badge>
-                    <Badge variant="outline">Zero dependencies</Badge>
-                    <Badge variant="outline">No API key</Badge>
+        <section id="top" className="landing-hero" aria-labelledby="atlas-title">
+            <div className="landing-width hero-grid">
+                <div className="hero-intro">
+                    <a className="edition-link" href="/data/changelog"><span aria-hidden="true" />Updated {site.dataUpdated}</a>
+                    <h1 id="atlas-title">The US ZIP <br />code <em>atlas.</em></h1>
+                    <p className="hero-lede">{site.lede}</p>
+                    <form className="hero-search" role="search" aria-label="ZIP code lookup" action="/zip" method="get">
+                        <Search size={20} aria-hidden="true" />
+                        <Input name="code" label="Five-digit US ZIP code" hideLabel required inputMode="numeric"
+                            autoComplete="postal-code" pattern="[0-9]{5}" maxLength={5} placeholder="Enter a ZIP code" />
+                        <Button type="submit" rightIcon={<ArrowRight size={17} aria-hidden="true" />}>Look up</Button>
+                    </form>
+                    <div className="hero-links">
+                        <a href="/directory">Browse by state <ArrowUpRight size={14} aria-hidden="true" /></a>
+                        <a href="#quick-start"><BookOpen size={15} aria-hidden="true" /> Developer quick start</a>
+                    </div>
                 </div>
-                <h1 className="text-foreground mt-6 max-w-3xl text-4xl font-extrabold tracking-tight text-balance sm:text-6xl">
-                    {site.tagline}
-                </h1>
-                <p className="text-muted-foreground mt-6 max-w-2xl text-lg text-pretty sm:text-xl">{site.lede}</p>
-                <div className="mt-8">
-                    <InstallCommand />
-                </div>
-                <div className="mt-6 flex flex-wrap gap-3">
-                    <a href="#playground" className={buttonVariants({ variant: 'primary', size: 'lg' })}>
-                        Try it in your browser
-                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </a>
-                    <a href="#api" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                        <BookOpen className="h-4 w-4" aria-hidden="true" />
-                        API reference
-                    </a>
-                    <a href="/directory" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
-                        <MapPin className="h-4 w-4" aria-hidden="true" />
-                        Browse ZIP codes
-                    </a>
-                </div>
-                <dl className="mt-14 grid max-w-3xl grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">
-                    {highlights.map((item) => (
-                        <div key={item.label}>
-                            <dt className="text-muted-foreground text-sm">{item.label}</dt>
-                            <dd className="text-foreground mt-1 text-2xl font-extrabold tabular-nums">{item.value}</dd>
-                        </div>
-                    ))}
-                </dl>
+                <ZipAtlas />
+            </div>
+            <dl className="landing-width hero-stats">
+                {highlights.map((item) => <div key={item.label}>
+                    <dt>{item.label}</dt>
+                    <dd><a href={item.href} aria-label={`${item.value} ${item.label}`}>{item.value}</a></dd>
+                </div>)}
+            </dl>
+        </section>
+    );
+}
+
+const toolIcons = [Map, Route, Radius] as const;
+
+function Explore() {
+    return (
+        <section id="tools" className="landing-width explore-tools" aria-labelledby="tools-title">
+            <h2 id="tools-title"><Compass size={23} aria-hidden="true" /> Explore the tools</h2>
+            <div className="tool-grid">
+                {explore.map((item, index) => {
+                    const Icon = toolIcons[index]!;
+                    return <a className="tool-link" href={item.href} key={item.href}>
+                        <span className="tool-icon"><Icon size={23} aria-hidden="true" /></span>
+                        <span className="tool-description"><strong>{item.title}</strong><span>{item.description}</span></span>
+                        <ArrowUpRight className="tool-arrow" size={17} aria-hidden="true" />
+                    </a>;
+                })}
             </div>
         </section>
     );
@@ -175,33 +189,25 @@ function ApiReference() {
             title="API reference"
             intro="Every export, with its TypeScript signature and a runnable example. All functions are named exports and are also available on the default export."
         >
-            <nav aria-label="API functions" className="mb-8 flex flex-wrap gap-2">
+            <div className="reference-list">
                 {api.map((entry) => (
-                    <a key={entry.id} href={`#api-${entry.id}`} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-                        <code className="font-mono">{entry.name}</code>
-                    </a>
-                ))}
-            </nav>
-            <div className="space-y-6">
-                {api.map((entry) => (
-                    <Card key={entry.id} as="article" id={`api-${entry.id}`}>
-                        <CardHeader>
-                            <div className="flex flex-wrap items-center gap-3">
-                                <CardTitle as="h3">
-                                    <code className="font-mono">{entry.name}</code>
-                                </CardTitle>
-                                {entry.since ? <Badge variant="success">New in {entry.since}</Badge> : null}
-                            </div>
-                            <CardDescription>{entry.summary}</CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-4">
-                            <pre className="bg-muted text-foreground overflow-x-auto rounded-lg p-3 font-mono text-sm">
+                    <details key={entry.id} className="api-entry" open={entry.id === 'lookup'}>
+                        <summary>
+                            <span className="reference-name"><code>{entry.name}</code></span>
+                            <span className="reference-summary">{entry.summary}</span>
+                            <Plus size={18} aria-hidden="true" />
+                        </summary>
+                        <div id={`api-${entry.id}`} className="reference-body">
+                            <h3 className="sr-only">{entry.name} API reference</h3>
+                            {entry.since && <Badge variant="outline">Added in {entry.since}</Badge>}
+                            <pre tabIndex={0} aria-label={`${entry.name} TypeScript signature`} className="bg-muted text-foreground overflow-x-auto rounded-lg p-3 font-mono text-sm">
                                 <code>{entry.signature}</code>
                             </pre>
-                            {entry.details ? <p className="text-muted-foreground">{entry.details}</p> : null}
+                            {entry.details && <p className="text-muted-foreground">{entry.details}</p>}
                             <CodeBlock code={entry.example} language="javascript" />
-                        </CardContent>
-                    </Card>
+                            <a className="resource-link text-sm" href={`#api-${entry.id}`}>Link to {entry.name}</a>
+                        </div>
+                    </details>
                 ))}
             </div>
         </Section>
@@ -211,12 +217,12 @@ function ApiReference() {
 function Faq() {
     return (
         <Section id="faq" title="Frequently asked questions">
-            <div className="divide-border border-border divide-y border-y">
+            <div className="reference-list">
                 {faq.map((item) => (
-                    <div key={item.q} className="grid gap-2 py-6 md:grid-cols-[1fr_1.4fr] md:gap-10">
-                        <h3 className="text-foreground text-lg font-bold text-balance">{item.q}</h3>
-                        <p className="text-muted-foreground text-pretty">{item.a}</p>
-                    </div>
+                    <details key={item.q} className="faq-entry">
+                        <summary>{item.q}<Plus size={18} aria-hidden="true" /></summary>
+                        <p>{item.a}</p>
+                    </details>
                 ))}
             </div>
         </Section>
@@ -236,7 +242,7 @@ function Data() {
                         <Card className="h-full">
                             <CardHeader>
                                 <CardTitle as="h3">
-                                    <a href={source.href} className="text-primary-700 dark:text-primary-300 hover:underline">
+                                    <a href={source.href} className="text-primary-800 dark:text-primary-300 hover:underline">
                                         {source.name}
                                     </a>
                                 </CardTitle>
@@ -253,7 +259,7 @@ function Data() {
             <p className="text-muted-foreground mt-6 max-w-3xl">
                 Coordinates are the approximate center of each ZIP code, good for distance estimates, store locators and
                 "near me" search. They are not delivery-point or boundary data. Found a wrong or missing ZIP code?{' '}
-                <a href={site.issues} className="text-primary-700 dark:text-primary-300 underline">
+                <a href={site.issues} className="text-primary-800 dark:text-primary-300 underline">
                     Open an issue
                 </a>
                 .
@@ -264,7 +270,7 @@ function Data() {
 
 function Careers() {
     return (
-        <section aria-labelledby="careers-title" className="bg-primary-700 dark:bg-primary-900">
+        <section aria-labelledby="careers-title" className="bg-primary-900 dark:bg-primary-950">
             <div className="mx-auto flex max-w-6xl flex-col items-start gap-6 px-4 py-14 sm:px-6 md:flex-row md:items-center md:justify-between">
                 <div>
                     <h2 id="careers-title" className="text-2xl font-extrabold text-white sm:text-3xl">
@@ -324,6 +330,21 @@ function Footer() {
 }
 
 export function App() {
+    // Fragment URLs published before the reference became collapsible must still open their examples.
+    useEffect(() => {
+        const showExample = () => {
+            if (!location.hash.startsWith('#api-')) return;
+            const target = document.getElementById(location.hash.slice(1));
+            const entry = target?.closest('details');
+            if (entry && !entry.open) {
+                entry.open = true;
+                target?.scrollIntoView();
+            }
+        };
+        showExample();
+        window.addEventListener('hashchange', showExample);
+        return () => window.removeEventListener('hashchange', showExample);
+    }, []);
     return (
         <ThemeProvider defaultTheme="system">
             <a
@@ -335,16 +356,13 @@ export function App() {
             <Header />
             <main id="main">
                 <Hero />
+                <Explore />
                 <Section
                     id="playground"
-                    title="Try it"
-                    intro="ZIP code lookups run in your browser."
+                    title="ZIP code playground"
+                    intro="Try the library on real ZIP codes. Lookups run locally in your browser."
                 >
                     <Playground />
-                    <p className="mt-5 flex flex-wrap gap-x-5 gap-y-2">
-                        <a className="resource-link" href="/tools/distance">Distance between two ZIP codes</a>
-                        <a className="resource-link" href="/tools/radius">ZIP code radius map</a>
-                    </p>
                 </Section>
                 <QuickStart />
                 <Features />

@@ -4,7 +4,7 @@
 //   - writes the <head> SEO tags and JSON-LD structured data from src/content.ts
 //   - writes llms.txt, llms-full.txt and sitemap.xml
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createPageShell, escapeHtml, writePage } from './page-shell.mjs';
+import { createPageShell, escapeHtml, jsonLdScript, pageMetadata, writePage } from './page-shell.mjs';
 import { datasetChangelogPage } from './dataset-changelog.mjs';
 import { writeDeveloperAssets } from './developer-assets.mjs';
 import { buildGeography } from './geography.mjs';
@@ -27,8 +27,9 @@ const jsonLd = [
         '@id': `${site.url}/#software`,
         name: site.name,
         alternateName: ['zipcodes', '@bluehive-health/zipcodes'],
-        description: site.description,
+        description: pkg.description,
         url: site.url,
+        sameAs: site.npm,
         codeRepository: site.github,
         programmingLanguage: ['TypeScript', 'JavaScript'],
         runtimePlatform: 'Node.js',
@@ -51,8 +52,10 @@ const jsonLd = [
     {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
-        name: site.name,
-        url: site.url,
+        '@id': `${site.url}/#website`,
+        name: site.brandName,
+        alternateName: site.name,
+        url: site.url + '/',
         description: site.description,
         publisher: { '@id': `${site.url}/#org` },
     },
@@ -85,23 +88,9 @@ const jsonLd = [
     },
 ];
 
-const head = `<title>${escapeHtml(site.title)}</title>
-        <meta name="description" content="${escapeHtml(site.description)}" />
-        <meta name="keywords" content="${escapeHtml(pkg.keywords.join(', '))}" />
-        <link rel="canonical" href="${site.url}/" />
+const head = `${pageMetadata(site, { path: '/', title: site.title, description: site.description })}
         <link rel="alternate" type="text/markdown" href="${site.url}/llms-full.txt" title="Documentation as Markdown" />
-        <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large" />
-        <meta property="og:type" content="website" />
-        <meta property="og:site_name" content="${escapeHtml(site.name)}" />
-        <meta property="og:title" content="${escapeHtml(site.title)}" />
-        <meta property="og:description" content="${escapeHtml(site.description)}" />
-        <meta property="og:url" content="${site.url}/" />
-        <meta name="twitter:card" content="summary" />
-        <meta name="twitter:title" content="${escapeHtml(site.title)}" />
-        <meta name="twitter:description" content="${escapeHtml(site.description)}" />
-        ${jsonLd
-            .map((data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`)
-            .join('\n        ')}`;
+        ${jsonLd.map(jsonLdScript).join('\n        ')}`;
 
 const indexFile = new URL('index.html', dist);
 const template = readFileSync(indexFile, 'utf8');

@@ -11,8 +11,8 @@ interface SectionProps {
 export function Section({ id, title, intro, children }: SectionProps) {
     return (
         <section id={id} aria-labelledby={`${id}-title`} className="border-border border-b">
-            <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
-                <h2 id={`${id}-title`} className="text-foreground text-3xl font-extrabold tracking-tight sm:text-4xl">
+            <div className="landing-width py-12 sm:py-16">
+                <h2 id={`${id}-title`} className="section-title">
                     {title}
                 </h2>
                 {intro ? <p className="text-muted-foreground mt-3 max-w-3xl text-lg text-pretty">{intro}</p> : null}

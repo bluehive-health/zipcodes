@@ -1,3 +1,21 @@
+.resource-page .geo-breadcrumbs {
+    display: flex;
+    flex-wrap: wrap;
+    list-style: none;
+    gap: 0.375rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    color: var(--color-muted-foreground);
+    font-size: 0.875rem;
+}
+
+.geo-breadcrumbs li {
+    display: inline-flex;
+    gap: 0.375rem;
+    align-items: baseline;
+    margin: 0;
+}
+
 .resource-page .geo-list {
     list-style: none;
     padding-inline-start: 0;
@@ -34,4 +52,30 @@
     align-items: end;
     gap: 0.75rem;
     margin-block: 1.5rem;
+}
+
+.resource-page .region-index {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    list-style: none;
+    padding: 0;
+    gap: 0 1.65rem;
+}
+.resource-page .region-index li { border-bottom: 1px solid var(--atlas-rule); margin: 0; }
+.resource-page .region-index a {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .65rem;
+    padding: .75rem 0;
+    text-decoration: none;
+}
+.region-index a:hover strong, .region-index a:focus-visible strong { text-decoration: underline; }
+.region-index a span { flex-shrink: 0; font-size: .78rem; font-weight: 500; color: var(--color-muted-foreground); }
+.resource-page > h1 { color: var(--atlas-ink); font: 400 clamp(3rem, 6vw, 4.5rem)/1.03 var(--atlas-display); letter-spacing: -.035em; }
+.resource-header { background: var(--atlas-paper); }
+@media (max-width: 26rem) {
+    .resource-header nav { gap: .65rem; padding-inline: 1rem; }
+    .resource-header nav > a { font-size: .8rem; }
+    .resource-header nav .resource-wordmark { gap: .3rem; font-size: 1.15rem; }
 }
