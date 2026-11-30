@@ -249,7 +249,7 @@ export function Playground() {
                         ))}
                     </TabsList>
                     {demos.map(({ value, Demo }) => (
-                        <TabsContent key={value} value={value} className="pt-6">
+                        <TabsContent key={value} value={value} className="pt-6" data-clarity-mask="true">
                             {lib ? (
                                 <Demo lib={lib} />
                             ) : (

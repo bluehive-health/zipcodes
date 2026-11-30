@@ -329,7 +329,7 @@ export function App() {
                 <Section
                     id="playground"
                     title="Try it"
-                    intro="This runs the real library in your browser. Nothing is sent to a server."
+                    intro="ZIP code lookups run in your browser."
                 >
                     <Playground />
                 </Section>
