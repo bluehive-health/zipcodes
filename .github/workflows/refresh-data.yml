@@ -1,0 +1,85 @@
+name: Refresh ZIP code data
+
+on:
+  schedule:
+    - cron: '23 9 5 * *'
+  workflow_dispatch:
+    inputs:
+      usps_release:
+        description: 'Optional USPS release month (YYYY-MM). Leave blank to use the published workbook.'
+        required: false
+        type: string
+
+concurrency:
+  group: refresh-zip-code-data
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  refresh:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm install --no-audit --no-fund
+      - name: Build candidate from USPS, GeoNames and Census
+        env:
+          USPS_RELEASE: ${{ inputs.usps_release }}
+        run: npm run data:update
+      - name: Check for changes
+        id: diff
+        run: |
+          if ! git diff --quiet -- data/refresh-history.json; then
+            echo 'changed=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test refreshed dataset
+        id: tests
+        if: steps.diff.outputs.changed == 'true'
+        continue-on-error: true # A legitimate change can affect the exact-count assertions.
+        run: npm test
+      - name: Open a dataset review
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TEST_RESULT: ${{ steps.tests.outcome }}
+        run: |
+          set -euo pipefail
+          id=$(node -p "require('./data/refresh-history.json')[0].id")
+          branch="automation/zip-data-$id"
+          existing=$(gh pr list --base "$DEFAULT_BRANCH" --head "$branch" --state all --json url --jq '.[0].url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "This snapshot already has a review: $existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh auth setup-git
+          # A retry may find the branch from a previous run that stopped before opening its PR.
+          if [[ -z "$(git ls-remote --heads origin "refs/heads/$branch")" ]]; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git switch -c "$branch"
+            git add -- data/zipcodes.tsv data/refresh-history.json "website/public/data/changes/$id.tsv"
+            git commit -m "Refresh ZIP code dataset ($id)"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          node --input-type=module > "$RUNNER_TEMP/data-review.md" <<'JS'
+          import { readFileSync } from 'node:fs';
+          const [entry] = JSON.parse(readFileSync('data/refresh-history.json', 'utf8'));
+          const { added, removed, modified } = entry.counts;
+          console.log(`Compared with the current dataset, this snapshot adds ${added}, removes ${removed}, and modifies ${modified} ZIP codes. It contains ${entry.count} records across ${entry.regions} states and territories.\n`);
+          console.log(`[USPS workbook for ${entry.uspsRelease}](${entry.source}) · [GeoNames source](https://download.geonames.org/export/zip/) · [Census geocoder](https://geocoding.geo.census.gov/geocoder/)\n`);
+          console.log(`The full ZIP-level comparison is in \`website/public/data/changes/${entry.id}.tsv\`. Test result: ${process.env.TEST_RESULT}. Review geographic changes, update affected documentation and verify any changed fixture counts before merging.`);
+          JS
+          gh pr create --draft --base "$DEFAULT_BRANCH" --head "$branch" --title "Refresh ZIP code dataset ($id)" --body-file "$RUNNER_TEMP/data-review.md"

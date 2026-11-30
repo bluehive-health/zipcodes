@@ -1,0 +1,160 @@
+[
+  {
+    "id": "v9.0.0",
+    "date": "2026-11-23",
+    "label": "v8.0.8 to v9.0.0",
+    "uspsRelease": "2026-10",
+    "source": "https://github.com/bluehive-health/zipcodes/compare/v8.0.8...v9.0.0",
+    "previousCount": 41025,
+    "count": 41203,
+    "regions": 59,
+    "counts": {
+      "added": 178,
+      "removed": 0,
+      "modified": 11
+    },
+    "examples": [
+      {
+        "type": "added",
+        "zip": "00601",
+        "current": {
+          "city": "Adjuntas",
+          "state": "PR",
+          "latitude": 18.1627,
+          "longitude": -66.7221
+        }
+      },
+      {
+        "type": "added",
+        "zip": "00602",
+        "current": {
+          "city": "Aguada",
+          "state": "PR",
+          "latitude": 18.3794,
+          "longitude": -67.1882
+        }
+      },
+      {
+        "type": "modified",
+        "zip": "00603",
+        "previous": {
+          "city": "Aguadilla",
+          "state": "PR",
+          "latitude": 18.450186743837,
+          "longitude": -67.139051791697
+        },
+        "current": {
+          "city": "Aguadilla",
+          "state": "PR",
+          "latitude": 18.4274,
+          "longitude": -67.1541
+        }
+      },
+      {
+        "type": "modified",
+        "zip": "00682",
+        "previous": {
+          "city": "Mayaguez",
+          "state": "PR",
+          "latitude": 18.206139812635,
+          "longitude": -67.1502013462
+        },
+        "current": {
+          "city": "Mayaguez",
+          "state": "PR",
+          "latitude": 18.2011,
+          "longitude": -67.1396
+        }
+      }
+    ]
+  },
+  {
+    "id": "v8.0.8",
+    "date": "2026-11-23",
+    "label": "v8.0.3 to v8.0.8",
+    "uspsRelease": "2025-06",
+    "source": "https://github.com/bluehive-health/zipcodes/compare/v8.0.3...v8.0.8",
+    "previousCount": 41038,
+    "count": 41025,
+    "regions": 55,
+    "counts": {
+      "added": 51,
+      "removed": 64,
+      "modified": 2
+    },
+    "examples": [
+      {
+        "type": "removed",
+        "zip": "00601",
+        "previous": {
+          "city": "Adjuntas",
+          "state": "PR",
+          "latitude": 18.16353624047908,
+          "longitude": -66.72187276971795
+        }
+      },
+      {
+        "type": "removed",
+        "zip": "00602",
+        "previous": {
+          "city": "Aguada",
+          "state": "PR",
+          "latitude": 18.379099219555943,
+          "longitude": -67.19492551601975
+        }
+      },
+      {
+        "type": "added",
+        "zip": "00603",
+        "current": {
+          "city": "Aguadilla",
+          "state": "PR",
+          "latitude": 18.450186743837,
+          "longitude": -67.139051791697
+        }
+      },
+      {
+        "type": "added",
+        "zip": "00682",
+        "current": {
+          "city": "Mayaguez",
+          "state": "PR",
+          "latitude": 18.206139812635,
+          "longitude": -67.1502013462
+        }
+      },
+      {
+        "type": "modified",
+        "zip": "85144",
+        "previous": {
+          "city": "Queen Creek",
+          "state": "AZ",
+          "latitude": 33.243818993022494,
+          "longitude": -111.63770501432477
+        },
+        "current": {
+          "city": "San Tan Valley",
+          "state": "AZ",
+          "latitude": 33.1911,
+          "longitude": -111.528
+        }
+      },
+      {
+        "type": "modified",
+        "zip": "85288",
+        "previous": {
+          "city": "Tempe",
+          "state": "AZ",
+          "latitude": 33.414838174237204,
+          "longitude": -111.90149237579024
+        },
+        "current": {
+          "city": "Tempe",
+          "state": "AZ",
+          "latitude": 33.4419,
+          "longitude": -111.9236
+        }
+      }
+    ]
+  }
+]

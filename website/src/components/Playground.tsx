@@ -5,26 +5,34 @@ import { Input } from '@mieweb/ui/components/Input';
 import { Skeleton } from '@mieweb/ui/components/Skeleton';
 import { Slider } from '@mieweb/ui/components/Slider';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@mieweb/ui/components/Tabs';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ZipCode } from '@bluehive/zipcodes';
+import { RadiusMap } from './RadiusMap';
 
 type Zipcodes = typeof import('@bluehive/zipcodes');
 
 /** Loads the library (and its dataset) after the page is interactive. */
-function useZipcodes(): Zipcodes | null {
+function Dataset({ children }: { children: (lib: Zipcodes) => ReactNode }) {
     const [lib, setLib] = useState<Zipcodes | null>(null);
+    const [failed, setFailed] = useState(false);
     useEffect(() => {
         let cancelled = false;
         void import('@bluehive/zipcodes').then((mod) => {
             if (!cancelled) {
                 setLib(mod);
             }
+        }).catch(() => {
+            if (!cancelled) setFailed(true);
         });
         return () => {
             cancelled = true;
         };
     }, []);
-    return lib;
+    if (lib) return children(lib);
+    if (failed) return <NotFound>The ZIP dataset could not be loaded. Reload this page to try again.</NotFound>;
+    return <div className="space-y-4" role="status" aria-label="Loading the ZIP code dataset">
+        <Skeleton className="h-10 w-full" /><Skeleton className="h-24 w-full" />
+    </div>;
 }
 
 function Call({ children }: { children: string }) {
@@ -46,7 +54,7 @@ function Result({ children }: { children: ReactNode }) {
 function Record({ record, extra }: { record: ZipCode; extra?: string }) {
     return (
         <div className="border-border flex flex-wrap items-baseline gap-x-3 gap-y-1 border-b py-2 last:border-b-0">
-            <code className="text-primary-700 dark:text-primary-300 font-mono font-bold">{record.zip}</code>
+            <a className="resource-link font-mono" href={`/zip/${record.zip}`}>{record.zip}</a>
             <span className="text-foreground font-semibold">
                 {record.city}, {record.state}
             </span>
@@ -90,9 +98,11 @@ function LookupDemo({ lib }: { lib: Zipcodes }) {
     );
 }
 
-function DistanceDemo({ lib }: { lib: Zipcodes }) {
-    const [from, setFrom] = useState('10001');
-    const [to, setTo] = useState('90210');
+function DistanceDemo({ lib, initialFrom = '10001', initialTo = '90210', showCall = true }: {
+    lib: Zipcodes; initialFrom?: string; initialTo?: string; showCall?: boolean;
+}) {
+    const [from, setFrom] = useState(initialFrom);
+    const [to, setTo] = useState(initialTo);
     const miles = lib.distance(from, to);
     const a = lib.lookup(from);
     const b = lib.lookup(to);
@@ -102,7 +112,7 @@ function DistanceDemo({ lib }: { lib: Zipcodes }) {
                 <Input label="From ZIP code" value={from} onChange={(event) => setFrom(event.target.value)} inputMode="numeric" maxLength={10} />
                 <Input label="To ZIP code" value={to} onChange={(event) => setTo(event.target.value)} inputMode="numeric" maxLength={10} />
             </div>
-            <Call>{`distance(${quote(from)}, ${quote(to)})`}</Call>
+            {showCall && <Call>{`distance(${quote(from)}, ${quote(to)})`}</Call>}
             <Result>
                 {miles !== null && a && b ? (
                     <p className="text-foreground text-lg">
@@ -111,7 +121,7 @@ function DistanceDemo({ lib }: { lib: Zipcodes }) {
                         {b.city}, {b.state}.
                     </p>
                 ) : (
-                    <NotFound>One of those ZIP codes doesn't exist. distance() returns null.</NotFound>
+                    <NotFound>Enter two ZIP codes from the US ZIP code directory.</NotFound>
                 )}
             </Result>
         </div>
@@ -120,11 +130,11 @@ function DistanceDemo({ lib }: { lib: Zipcodes }) {
 
 const PREVIEW = 8;
 
-function RadiusDemo({ lib }: { lib: Zipcodes }) {
-    const [zip, setZip] = useState('95014');
+function RadiusDemo({ lib, initialZip = '95014', showCall = true }: { lib: Zipcodes; initialZip?: string; showCall?: boolean }) {
+    const [zip, setZip] = useState(initialZip);
     const [miles, setMiles] = useState(25);
     const center = lib.lookup(zip);
-    const matches = lib.radius(zip, miles, true);
+    const matches = useMemo(() => lib.radius(zip, miles, true), [lib, zip, miles]);
     return (
         <div className="space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -139,7 +149,8 @@ function RadiusDemo({ lib }: { lib: Zipcodes }) {
                     formatValue={(value) => `${value} mi`}
                 />
             </div>
-            <Call>{`radius(${quote(zip)}, ${miles}, true)`}</Call>
+            {showCall && <Call>{`radius(${quote(zip)}, ${miles}, true)`}</Call>}
+            {center && <RadiusMap key={center.zip} center={center} matches={matches} miles={miles} haversine={lib.haversine} />}
             <Result>
                 {center ? (
                     <>
@@ -153,7 +164,7 @@ function RadiusDemo({ lib }: { lib: Zipcodes }) {
                         ))}
                     </>
                 ) : (
-                    <NotFound>Unknown center ZIP code. radius() returns an empty array.</NotFound>
+                    <NotFound>Unknown center ZIP code. Enter a ZIP code from the US ZIP code directory.</NotFound>
                 )}
             </Result>
         </div>
@@ -236,7 +247,6 @@ const demos = [
 ] as const;
 
 export function Playground() {
-    const lib = useZipcodes();
     return (
         <Card>
             <CardContent>
@@ -250,19 +260,28 @@ export function Playground() {
                     </TabsList>
                     {demos.map(({ value, Demo }) => (
                         <TabsContent key={value} value={value} className="pt-6" data-clarity-mask="true">
-                            {lib ? (
-                                <Demo lib={lib} />
-                            ) : (
-                                <div className="space-y-4" role="status" aria-label="Loading the ZIP code dataset">
-                                    <Skeleton className="h-10 w-full" />
-                                    <Skeleton className="h-11 w-full" />
-                                    <Skeleton className="h-24 w-full" />
-                                </div>
-                            )}
+                            <Dataset>{(lib) => <Demo lib={lib} />}</Dataset>
                         </TabsContent>
                     ))}
                 </Tabs>
             </CardContent>
         </Card>
     );
+}
+
+export function Calculator({ tool }: { tool: 'distance' | 'radius' }) {
+    return <div data-clarity-mask="true">
+        <Dataset>{(lib) => {
+            // Dataset renders its children only after mount, so URL-prefilled values hydrate safely.
+            const params = new URLSearchParams(window.location.search);
+            const zipParam = (key: string) => {
+                const value = params.get(key) ?? '';
+                return /^\d{5}(?:-\d{4})?$/.test(value) ? value : undefined;
+            };
+            return tool === 'distance'
+                ? <DistanceDemo lib={lib} showCall={false} initialFrom={zipParam('from')} initialTo={zipParam('to')} />
+                : <RadiusDemo lib={lib} showCall={false} initialZip={zipParam('zip')} />;
+        }}</Dataset>
+        <noscript>Enable JavaScript to calculate with the ZIP code dataset in your browser.</noscript>
+    </div>;
 }

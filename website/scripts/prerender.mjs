@@ -4,20 +4,21 @@
 //   - writes the <head> SEO tags and JSON-LD structured data from src/content.ts
 //   - writes llms.txt, llms-full.txt and sitemap.xml
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createPageShell, escapeHtml, writePage } from './page-shell.mjs';
+import { datasetChangelogPage } from './dataset-changelog.mjs';
+import { writeDeveloperAssets } from './developer-assets.mjs';
+import { buildGeography } from './geography.mjs';
 
 const websiteRoot = new URL('../', import.meta.url);
 const repoRoot = new URL('../../', import.meta.url);
 const dist = new URL('dist/', websiteRoot);
 
-const { render, site, faq, api } = await import(new URL('dist-ssr/entry-server.js', websiteRoot).href);
+const { render, renderTool, renderDeveloperPage, site, faq, api, tools, codes, states, nearest } =
+    await import(new URL('dist-ssr/entry-server.js', websiteRoot).href);
 const pkg = JSON.parse(readFileSync(new URL('package.json', repoRoot), 'utf8'));
 // The publish workflow stamps the release version into package.json; the site
 // deploy passes it in so the page reports the version that was just released.
 const version = process.env.SITE_VERSION || pkg.version;
-const today = new Date().toISOString().slice(0, 10);
-
-const escapeHtml = (text) =>
-    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const jsonLd = [
     {
@@ -131,11 +132,25 @@ writeFileSync(
         `${readme.trim()}\n\n---\n\n## API reference with examples\n\n${apiMarkdown}\n\n---\n\n## Frequently asked questions\n\n${faqMarkdown}\n`,
 );
 
-writeFileSync(
-    new URL('sitemap.xml', dist),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-        `    <url>\n        <loc>${site.url}/</loc>\n        <lastmod>${today}</lastmod>\n    </url>\n</urlset>\n`,
-);
+const page = createPageShell(template, site);
+const pages = [
+    datasetChangelogPage(),
+    { path: '/security', title: 'ZIP code library security and SBOM', description: 'Review the package dependencies, network access, credentials and software bill of materials.', body: renderDeveloperPage('/security') },
+    { path: '/benchmarks', title: 'ZIP code library benchmarks', description: 'Reproduce the lookup and radius benchmarks and inspect the reference measurements.', body: renderDeveloperPage('/benchmarks') },
+    ...Object.entries(tools).map(([key, metadata]) => ({
+        ...metadata, path: '/tools/' + key, body: renderTool(key), interactive: true,
+    })),
+];
+for (const definition of pages) writePage(dist, definition.path, page(definition));
+writeDeveloperAssets({ dist, pkg, version });
+const geoSitemaps = buildGeography({ dist, site, page, codes, states, nearest });
+const xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+const namespace = 'xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"';
+const coreUrls = ['/', ...pages.map(({ path }) => path)];
+const locations = (paths, tag) => paths.map((path) => `<${tag}><loc>${escapeHtml(site.url + path)}</loc></${tag}>`).join('\n');
+writeFileSync(new URL('sitemap-site.xml', dist), `${xml}<urlset ${namespace}>\n${locations(coreUrls, 'url')}\n</urlset>\n`);
+writeFileSync(new URL('sitemap.xml', dist),
+    `${xml}<sitemapindex ${namespace}>\n${locations(['/sitemap-site.xml', ...geoSitemaps], 'sitemap')}\n</sitemapindex>\n`);
 
 rmSync(new URL('dist-ssr/', websiteRoot), { recursive: true, force: true });
 console.log(`Prerendered ${site.url}/ (${(appHtml.length / 1024).toFixed(0)} kB of HTML) for version ${version}`);

@@ -82,7 +82,7 @@
     "coverage": "npm run build && vitest run --coverage",
     "bench": "npm run build && node scripts/bench.mjs",
     "data:update": "./scripts/fetch.sh",
-    "prepack": "npm run build",
+    "prepack": "npm run build && node scripts/write-package-sbom.mjs",
     "website:dev": "npm run build && npm --prefix website run dev",
     "website:build": "npm run build && npm --prefix website ci && npm --prefix website run build"
   },

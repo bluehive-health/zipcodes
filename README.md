@@ -12,7 +12,8 @@ codes, plus distance, radius search, reverse geocoding and city autocomplete.
 - **No API key, no network calls.** The dataset ships in the package and every function is synchronous.
 - **Zero dependencies.** 538 kB to download.
 - **TypeScript types included.** Works with `import` and `require`.
-- **Fast.** About 36 ns per lookup; a 50 mile radius search takes about 0.2 ms.
+- **Measured performance.** Compare lookup and radius timings against a documented reference machine in
+  the [reproducible benchmarks](https://zipcodes.bluehive.com/benchmarks).
 - **Current data.** USPS ZIP codes as of October 2026, covering all 50 states, DC, Puerto Rico, Guam, the US
   Virgin Islands, American Samoa, the Northern Mariana Islands, the Marshall Islands, Palau and Micronesia.
 
@@ -328,9 +329,10 @@ Yes, with a bundler. The dataset is about 1.5 MB (about 520 kB gzipped), so load
 About 12 MB of heap once loaded, rising to about 22 MB after the radius and search indexes are built on
 first use. Loading takes roughly 35 ms.
 
-**Is it a drop-in replacement for [`zipcodes`](https://www.npmjs.com/package/zipcodes)?**
-Yes. This is a maintained fork of Dav Glass's `zipcodes` with the same API, current data, types, and a few
-extra functions. Canadian postal codes, which the original included, are not part of this package.
+**Can I migrate from [`zipcodes`](https://www.npmjs.com/package/zipcodes)?**
+US lookup, distance and radius calls keep their original signatures. This fork adds built-in TypeScript
+types, ES modules and ZIP+4 handling. Applications that use the original package's Canadian postal
+prefix lookup need a separate Canadian dataset. See the [comparison](https://zipcodes.bluehive.com/#migration).
 
 **Can I use it commercially?**
 Yes. It's BSD-3-Clause licensed.
@@ -368,6 +370,15 @@ npm run bench     # timings for the hot paths
 npm run typecheck
 ```
 
+The [benchmark report](https://zipcodes.bluehive.com/benchmarks) records the runtime, hardware, inputs,
+warm-up procedure and individual timing samples. To update the reference report, start from a clean
+library checkout, run `npm run build`, then run
+`node scripts/bench.mjs --json > website/src/benchmark-snapshot.json`. The website also publishes
+the matching harness so the measurements can be repeated against the recorded source revision.
+
+The [security page](https://zipcodes.bluehive.com/security) includes a downloadable CycloneDX runtime
+SBOM. The prepack step writes `dist/sbom.cdx.json` using the name and version for the target registry.
+
 | Path | What's there |
 | --- | --- |
 | `src/` | The library (TypeScript) |
@@ -380,13 +391,18 @@ npm run typecheck
 ### Updating the data
 
 ```bash
-USPS_RELEASE=2026-10 npm run data:update
+npm run data:update
 ```
 
-This downloads the USPS and GeoNames files, geocodes any new ZIP codes through the Census Bureau, and
-rewrites `data/zipcodes.tsv`. Check <https://postalpro.usps.com/ZIP_Locale_Detail> for the current
-`USPS_RELEASE` folder. Review the diff, run `npm test` (a few tests assert exact counts and may need
-updating), and update the "last refreshed" date in this README and in `website/src/content.ts`.
+The script discovers the workbook linked on [USPS PostalPro](https://postalpro.usps.com/ZIP_Locale_Detail),
+downloads GeoNames data and geocodes new ZIP codes through the Census Bureau. Set `USPS_RELEASE=YYYY-MM`
+to select a dated workbook. A changed snapshot updates `data/zipcodes.tsv`, the refresh history and
+the downloadable comparison on the [dataset changelog](https://zipcodes.bluehive.com/data/changelog).
+Review the changed records, run `npm test` and update any affected examples, exact-count tests and README dates.
+
+The **Refresh ZIP code data** workflow runs at 09:23 UTC on the fifth of each month and supports manual
+dispatch. It opens a draft pull request when the records or the USPS edition change. The repository's
+Actions settings must allow GitHub Actions to create pull requests.
 
 Where an upstream coordinate is known to be wrong, [`data/overrides.tsv`](data/overrides.tsv) replaces it
 on every refresh. Each row gives the reason.
@@ -396,7 +412,14 @@ on every refresh. Each row gives the reason.
 ```bash
 npm run website:dev    # local dev server
 npm run website:build  # production build into website/dist
+npm --prefix website run preview  # serve the full build locally with Cloudflare's Pages runtime
 ```
+
+The full preview includes the [ZIP directory](https://zipcodes.bluehive.com/directory), calculator
+pages, and ZIP and city routes. ZIP and city profiles are prerendered into compressed groups at
+build time. A Pages Worker serves each requested document from those groups, keeping the file
+count within the Cloudflare Pages Free plan limit. Run `node --test website/test/*.test.mjs`
+after building to check the published routes and downloads.
 
 ## Releasing
 
@@ -451,7 +474,7 @@ publishes immediately.
 
 ### Website deploys
 
-The site is a static build of `website/`, hosted on Cloudflare Pages (project `bluehive-zipcodes`, custom domain
+The site is a prerendered build of `website/`, hosted on Cloudflare Pages (project `bluehive-zipcodes`, custom domain
 `zipcodes.bluehive.com`). `deploy-website.yml` builds it and uploads it with Wrangler when a release is
 published, and can also be run by hand from the Actions tab. It needs two repository secrets:
 

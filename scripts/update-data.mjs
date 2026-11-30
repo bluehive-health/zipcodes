@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rebuilds data/zipcodes.tsv from upstream sources. Run through scripts/fetch.sh,
-// which downloads the inputs into this directory first.
+// which downloads all inputs into a temporary directory first.
 //
 // Sources, in priority order:
 //   1. GeoNames US.txt, the bulk of the dataset.
@@ -14,11 +14,13 @@
 // Coordinates in data/overrides.tsv then replace the upstream ones.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { join } from 'node:path';
 
 const require = createRequire(import.meta.url);
 const xlsx = require('xlsx');
 
-const here = new URL('./', import.meta.url);
+const [sourceDir, candidateFile] = process.argv.slice(2);
+if (!sourceDir || !candidateFile) throw new Error('Run scripts/fetch.sh to prepare the upstream files');
 const dataFile = new URL('../data/zipcodes.tsv', import.meta.url);
 const HEADER = 'zip\tlatitude\tlongitude\tcity\tstate';
 const REQUESTS_PER_SECOND = 5;
@@ -51,38 +53,31 @@ async function geocode(row) {
     const url =
         'https://geocoding.geo.census.gov/geocoder/locations/onelineaddress' +
         `?address=${encodeURIComponent(address)}&benchmark=2020&format=json`;
-    try {
-        const response = await fetch(url);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const match = (await response.json()).result.addressMatches[0];
-        if (!match) {
-            return undefined;
-        }
-        return {
-            zip: row['DELIVERY ZIPCODE'],
-            // Four decimals (about 11 m), the same precision GeoNames uses.
-            latitude: Number(match.coordinates.y.toFixed(4)),
-            longitude: Number(match.coordinates.x.toFixed(4)),
-            city: ucfirst(row['PHYSICAL CITY']),
-            state: row['PHYSICAL STATE'],
-        };
-    } catch (error) {
-        console.error(`Could not geocode ${row['DELIVERY ZIPCODE']}:`, error.message);
-        return undefined;
-    }
+    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!response.ok) throw new Error(`Census geocoding failed for ${row['DELIVERY ZIPCODE']} (HTTP ${response.status})`);
+    const match = (await response.json()).result.addressMatches[0];
+    if (!match) return undefined;
+    return {
+        zip: row['DELIVERY ZIPCODE'],
+        // Four decimals (about 11 m), the same precision GeoNames uses.
+        latitude: Number(match.coordinates.y.toFixed(4)),
+        longitude: Number(match.coordinates.x.toFixed(4)),
+        city: ucfirst(row['PHYSICAL CITY']),
+        state: row['PHYSICAL STATE'],
+    };
 }
 
 // USPS switched from .xls to .xlsx in 2026; fetch.sh downloads whichever exists.
 const spreadsheet = ['ZIP_Locale_Detail.xlsx', 'ZIP_Locale_Detail.xls']
-    .map((name) => new URL(name, here))
-    .find((url) => existsSync(url));
+    .map((name) => join(sourceDir, name))
+    .find((path) => existsSync(path));
 if (!spreadsheet) {
     throw new Error('ZIP_Locale_Detail.xlsx not found; run scripts/fetch.sh');
 }
-const workbook = xlsx.readFile(spreadsheet.pathname);
+const workbook = xlsx.readFile(spreadsheet);
 const rows = xlsx.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+const columns = ['DELIVERY ZIPCODE', 'PHYSICAL CITY', 'PHYSICAL STATE', 'PHYSICAL DELV ADDR'];
+if (!columns.every((key) => Object.hasOwn(rows[0] ?? {}, key))) throw new Error('Unrecognized USPS workbook layout');
 // Text cells are space-padded to a fixed width. Spreadsheet cells can also come
 // back as numbers, which lose their leading zeros (801 instead of '00801').
 // Normalize once so every later step sees clean values and dataset keys.
@@ -92,31 +87,33 @@ for (const row of rows) {
             row[key] = value.trim().replace(/\s+/g, ' ');
         }
     }
-    row['DELIVERY ZIPCODE'] = String(row['DELIVERY ZIPCODE']).trim().padStart(5, '0');
+    const zip = String(row['DELIVERY ZIPCODE']).trim();
+    if (!/^\d{1,5}$/.test(zip)) throw new Error(`Invalid ZIP in the USPS workbook: ${zip}`);
+    row['DELIVERY ZIPCODE'] = zip.padStart(5, '0');
 }
 // --- 2 & 3. GeoNames --------------------------------------------------------
 
 // `state` overrides the admin code column, which is a FIPS code (not a USPS
 // abbreviation) in the territory files.
 function mergeGeonames(file, state) {
-    const url = new URL(file, here);
-    if (!existsSync(url)) {
-        return;
-    }
-    for (const line of readFileSync(url, 'utf8').split('\n')) {
+    let records = 0;
+    for (const line of readFileSync(join(sourceDir, file), 'utf8').split('\n')) {
         const dt = line.split('\t');
         if (dt.length < 11 || !dt[1]) continue;
         const zip = clean(dt[1]);
         const recordState = state ?? clean(dt[4]);
-        if (zips.has(zip) || !recordState) continue;
+        if (!/^\d{5}$/.test(zip) || !recordState) continue;
+        records++;
+        if (zips.has(zip)) continue;
         zips.set(zip, {
             zip,
-            latitude: Number(clean(dt[9])),
-            longitude: Number(clean(dt[10])),
+            latitude: dt[9].trim() ? Number(clean(dt[9])) : NaN,
+            longitude: dt[10].trim() ? Number(clean(dt[10])) : NaN,
             city: ucfirst(clean(dt[2])),
             state: recordState,
         });
     }
+    if (!records) throw new Error(`No ZIP records in GeoNames ${file}`);
 }
 
 mergeGeonames('US.txt');
@@ -182,22 +179,13 @@ for (const line of readFileSync(overridesFile, 'utf8').split('\n').slice(1)) {
 
 // Sorted by ZIP code so the file doesn't reshuffle when an upstream source
 // changes its row order, which keeps the diff of a refresh reviewable.
-const valid = [...zips.values()]
-    .filter(
-        (r) =>
-            /^\d{5}$/.test(r.zip) &&
-            Number.isFinite(r.latitude) &&
-            Number.isFinite(r.longitude) &&
-            r.city &&
-            /^[A-Z]{2}$/.test(r.state),
-    )
-    .sort((a, b) => (a.zip < b.zip ? -1 : 1));
-
+// record-data-refresh.mjs validates every candidate record before installing the dataset.
+const records = [...zips.values()].sort((a, b) => a.zip.localeCompare(b.zip));
 writeFileSync(
-    dataFile,
-    HEADER + '\n' + valid.map((r) => [r.zip, r.latitude, r.longitude, r.city, r.state].join('\t')).join('\n') + '\n',
+    candidateFile,
+    HEADER + '\n' + records.map((r) => [r.zip, r.latitude, r.longitude, r.city, r.state].join('\t')).join('\n') + '\n',
 );
 console.log(
-    `Wrote ${valid.length} ZIP codes (${geocoded} newly geocoded, ${retained} retained from earlier runs, ${overridden} overridden, ${zips.size - valid.length} dropped as malformed; ` +
+    `Wrote ${records.length} ZIP codes (${geocoded} newly geocoded, ${retained} retained from earlier runs, ${overridden} overridden; ` +
         `previously ${existing.size}).`,
 );
